@@ -1,0 +1,2077 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Живое КП — прототип сметы по ссылке</title>
+<meta name="description" content="Прототип сервиса «Живое КП»: мастер собирает смету, отправляет ссылку, клиент согласовывает её на телефоне.">
+<meta name="theme-color" content="#f3efe7">
+<style>
+  :root {
+    --bg: #f3efe7;
+    --paper: #fffdf8;
+    --surface: #ffffff;
+    --surface-soft: #f8f5ee;
+    --ink: #18211f;
+    --muted: #5f6b66;
+    --muted-soft: #7b8680;
+    --line: #ddd7ca;
+    --line-strong: #c9c2b3;
+    --orange: #c94f21;
+    --orange-dark: #ad3f17;
+    --orange-soft: #fbe9df;
+    --blue: #2b5da8;
+    --blue-soft: #eaf0f8;
+    --green: #1f7a4c;
+    --green-soft: #e7f4ec;
+    --radius: 24px;
+    --shadow: 0 18px 50px rgba(23, 32, 30, 0.08);
+    --font: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-width: 280px;
+    font-family: var(--font);
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(43, 93, 168, 0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(43, 93, 168, 0.045) 1px, transparent 1px);
+    background-size: 28px 28px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.35) 42%, transparent 78%);
+    mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.35) 42%, transparent 78%);
+  }
+
+  button,
+  input,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  input {
+    font: inherit;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 3px solid rgba(43, 93, 168, 0.45);
+    outline-offset: 2px;
+  }
+
+  .sr-only {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+
+  .container {
+    width: min(1180px, calc(100% - 40px));
+    margin: 0 auto;
+  }
+
+  .skip-link {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    z-index: 100;
+    transform: translateY(-180%);
+    background: var(--ink);
+    color: #fff;
+    text-decoration: none;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: transform 0.15s ease;
+  }
+
+  .skip-link:focus {
+    transform: translateY(0);
+  }
+
+  /* Header */
+
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    padding: 15px 0;
+    background: rgba(243, 239, 231, 0.88);
+    border-bottom: 1px solid rgba(201, 194, 179, 0.62);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+
+  .brand-mark {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0;
+    flex: 0 0 auto;
+  }
+
+  .brand-mark::after {
+    content: "";
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+    background: var(--orange);
+    border: 2px solid var(--bg);
+  }
+
+  .brand-text {
+    font-size: 18px;
+  }
+
+  .badge-demo {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--orange-soft);
+    color: var(--orange-dark);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  .header-note {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  /* Master view */
+
+  .intro {
+    max-width: 900px;
+    padding: 60px 0 24px;
+  }
+
+  .eyebrow {
+    margin: 0 0 14px;
+    color: var(--blue);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+  }
+
+  h1 {
+    margin: 0 0 18px;
+    font-size: clamp(34px, 5.2vw, 62px);
+    line-height: 1.03;
+    letter-spacing: -0.045em;
+    font-weight: 800;
+  }
+
+  h1 span {
+    color: var(--blue);
+  }
+
+  .intro-text {
+    max-width: 660px;
+    margin: 0 0 18px;
+    color: var(--muted);
+    font-size: 17px;
+    line-height: 1.55;
+  }
+
+  .intro-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .intro-meta li {
+    padding: 4px 9px;
+    border: 1px solid rgba(201, 194, 179, 0.82);
+    border-radius: 999px;
+    background: rgba(255, 253, 248, 0.6);
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(340px, 0.88fr);
+    gap: 28px;
+    align-items: start;
+    margin-top: 26px;
+  }
+
+  .editor-card {
+    padding: 26px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  .editor-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .editor-kicker {
+    margin: 0 0 4px;
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .editor-title {
+    margin: 0;
+    font-size: 24px;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+  }
+
+  .editor-sub {
+    max-width: 520px;
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .meta-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  .field-label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .text-input,
+  .item-row input {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface-soft);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+    padding: 10px 12px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+  }
+
+  .text-input:hover,
+  .item-row input:hover {
+    border-color: var(--line-strong);
+  }
+
+  .text-input:focus,
+  .item-row input:focus {
+    outline: none;
+    border-color: var(--blue);
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(43, 93, 168, 0.12);
+  }
+
+  .items-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .items-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .reset-btn {
+    padding: 2px;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    cursor: pointer;
+  }
+
+  .reset-btn:hover {
+    color: var(--blue);
+  }
+
+  .items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .item-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 90px 112px 100px 30px;
+    gap: 8px;
+    align-items: end;
+    padding: 10px 12px 12px;
+    background: var(--surface-soft);
+    border: 1px solid #e7e2d7;
+    border-radius: 14px;
+  }
+
+  .field-name {
+    align-self: stretch;
+  }
+
+  .item-row .field-name input {
+    padding-left: 2px;
+    border-color: transparent;
+    background: transparent;
+    font-weight: 600;
+  }
+
+  .item-row .field-name input:hover {
+    border-color: var(--line);
+    background: #fff;
+  }
+
+  .item-row .field-name input:focus {
+    padding-left: 12px;
+    border-color: var(--blue);
+    background: #fff;
+  }
+
+  .qty-control {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .qty-control input {
+    width: 44px;
+    padding-right: 7px;
+    padding-left: 7px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .qty-control .unit {
+    color: var(--muted-soft);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .item-row input[type="number"] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .item-sum {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .item-sum strong {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .item-remove {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 40px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: #8e938d;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .item-remove:hover:not(:disabled) {
+    background: #f9e7e1;
+    color: #a83b1b;
+  }
+
+  .item-remove:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .add-btn {
+    width: 100%;
+    margin-top: 10px;
+    padding: 11px 14px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  }
+
+  .add-btn:hover {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+    color: var(--blue);
+  }
+
+  .total-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 18px;
+    padding: 18px 2px 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .total-label {
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .total-value {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .link-panel {
+    margin-top: 6px;
+    padding: 14px;
+    border: 1px solid #d5e1f0;
+    border-radius: 16px;
+    background: var(--blue-soft);
+  }
+
+  .link-panel .field-label {
+    color: #38577f;
+  }
+
+  .link-input {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid #c9d9ed;
+    border-radius: 10px;
+    background: #fff;
+    color: #314961;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .link-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .link-hint {
+    margin: 8px 0 0;
+    color: #4b6585;
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 10px 15px;
+    border: 1px solid transparent;
+    border-radius: 11px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+
+  .btn:active {
+    transform: translateY(1px);
+  }
+
+  .btn-primary {
+    background: var(--ink);
+    color: #fff;
+  }
+
+  .btn-primary:hover {
+    background: #27332f;
+  }
+
+  .btn-light {
+    border-color: #b8cce5;
+    background: #fff;
+    color: var(--blue);
+  }
+
+  .btn-light:hover {
+    border-color: var(--blue);
+    background: #f9fbff;
+  }
+
+  /* Phone preview */
+
+  .preview-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .preview-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: min(100%, 372px);
+    margin-bottom: 10px;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .preview-heading strong {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .phone {
+    width: min(100%, 372px);
+    padding: 10px;
+    border-radius: 36px;
+    background: #18201f;
+    box-shadow: 0 26px 56px rgba(23, 32, 30, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  }
+
+  .phone-screen {
+    overflow: hidden;
+    border-radius: 27px;
+    background: var(--paper);
+  }
+
+  .phone-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px 9px;
+    border-bottom: 1px solid #ebe6dc;
+    background: #f8f5ef;
+    color: var(--muted-soft);
+    font-size: 11px;
+  }
+
+  .phone-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #fff;
+    border: 1px solid #e4dfd4;
+    color: var(--muted);
+    font-size: 10.5px;
+  }
+
+  .phone-dots {
+    letter-spacing: 2px;
+    font-size: 12px;
+  }
+
+  .preview-doc {
+    padding: 18px 18px 20px;
+  }
+
+  .preview-note {
+    width: min(100%, 372px);
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  /* Estimate document (shared by phone preview and client page) */
+
+  .doc-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #e8e2d7;
+  }
+
+  .doc-company {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .company-mark {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    background: var(--ink);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+  }
+
+  .doc-company strong {
+    display: block;
+    font-size: 12.5px;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+
+  .doc-company .doc-company-sub {
+    display: block;
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .doc-tag {
+    flex: 0 0 auto;
+    padding: 3px 7px;
+    border-radius: 999px;
+    background: var(--blue-soft);
+    color: var(--blue);
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .doc-title-block {
+    padding: 16px 0 8px;
+  }
+
+  .doc-kicker {
+    margin: 0 0 4px;
+    color: var(--orange-dark);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .doc-title {
+    margin: 0 0 4px;
+    font-size: 22px;
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+  }
+
+  .doc-client {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .doc-items {
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+    border-top: 1px solid #e8e2d7;
+  }
+
+  .doc-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid #eee9df;
+  }
+
+  .doc-item-main {
+    min-width: 0;
+  }
+
+  .doc-item-name {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .doc-item-calc {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .doc-item-sum {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .doc-total-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 15px 0 10px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .doc-total-row strong {
+    color: var(--ink);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .doc-note {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .btn-approve {
+    width: 100%;
+    min-height: 46px;
+    padding: 13px 16px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--orange);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 10px 22px rgba(201, 79, 33, 0.23);
+    transition: background 0.15s ease, transform 0.12s ease;
+  }
+
+  .btn-approve:hover {
+    background: var(--orange-dark);
+  }
+
+  .btn-approve:active {
+    transform: translateY(1px);
+  }
+
+  .doc-small {
+    margin: 8px 0 0;
+    color: var(--muted-soft);
+    font-size: 10.5px;
+    line-height: 1.38;
+    text-align: center;
+  }
+
+  .approved-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+    padding: 12px;
+    border: 1px solid #c4e2d0;
+    border-radius: 14px;
+    background: var(--green-soft);
+  }
+
+  .check-badge {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--green);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+  }
+
+  .approved-box strong {
+    display: block;
+    color: #165b3a;
+    font-size: 13px;
+  }
+
+  .approved-box span {
+    display: block;
+    margin-top: 2px;
+    color: #2e6d4d;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .tg-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid #d4e4f3;
+    border-radius: 14px;
+    background: #eef5fb;
+  }
+
+  .tg-logo {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 auto;
+    border-radius: 10px;
+    background: #2aabee;
+    color: #fff;
+    font-size: 16px;
+    line-height: 1;
+  }
+
+  .tg-card .tg-meta {
+    display: block;
+    margin-bottom: 2px;
+    color: #3175a8;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  .tg-card strong {
+    display: block;
+    color: #1b3a52;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  /* How it works */
+
+  .how {
+    margin: 70px 0 20px;
+    padding: 28px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  .how-head {
+    max-width: 680px;
+  }
+
+  .how-kicker {
+    margin: 0 0 5px;
+    color: var(--blue);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .how-title {
+    margin: 0;
+    font-size: clamp(24px, 3vw, 30px);
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+  }
+
+  .how-sub {
+    margin: 10px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-top: 20px;
+  }
+
+  .step {
+    padding: 18px;
+    border: 1px solid #e7e2d7;
+    border-radius: 16px;
+    background: var(--surface-soft);
+  }
+
+  .step-num {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    margin-bottom: 12px;
+    border-radius: 50%;
+    background: var(--ink);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .step h3 {
+    margin: 0 0 6px;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .step p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  .how-note {
+    margin: 18px 0 0;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--blue-soft);
+    color: #38577f;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  /* Client view */
+
+  .client-view {
+    min-height: 100vh;
+    padding: 24px 0 42px;
+  }
+
+  .client-container {
+    max-width: 560px;
+  }
+
+  .client-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .client-top .brand-text {
+    font-size: 16px;
+  }
+
+  .client-top .brand-mark {
+    width: 30px;
+    height: 30px;
+    font-size: 10px;
+  }
+
+  .client-doc {
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    box-shadow: var(--shadow);
+  }
+
+  .client-doc .doc-company strong {
+    font-size: 13.5px;
+  }
+
+  .client-doc .doc-title-block {
+    padding-top: 20px;
+  }
+
+  .client-doc .doc-title {
+    font-size: clamp(26px, 6vw, 32px);
+  }
+
+  .client-doc .doc-kicker {
+    font-size: 12px;
+  }
+
+  .client-doc .doc-client {
+    font-size: 13px;
+  }
+
+  .client-doc .doc-item {
+    padding: 12px 0;
+  }
+
+  .client-doc .doc-item-name {
+    font-size: 14px;
+  }
+
+  .client-doc .doc-item-calc {
+    font-size: 12px;
+  }
+
+  .client-doc .doc-item-sum {
+    font-size: 14px;
+  }
+
+  .client-doc .doc-total-row {
+    font-size: 14px;
+  }
+
+  .client-doc .doc-total-row strong {
+    font-size: 26px;
+  }
+
+  .client-doc .doc-note {
+    font-size: 12px;
+  }
+
+  .client-doc .btn-approve {
+    min-height: 50px;
+    font-size: 16px;
+  }
+
+  .client-doc .approved-box,
+  .client-doc .tg-card {
+    padding: 14px;
+  }
+
+  .client-hint {
+    max-width: 450px;
+    margin: 14px auto 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+    text-align: center;
+  }
+
+  .client-footer {
+    margin: 18px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+  }
+
+  .client-footer a {
+    color: var(--blue);
+  }
+
+  /* Footer */
+
+  .site-footer {
+    padding: 22px 0 34px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .footer-inner {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .footer-inner p {
+    margin: 0;
+  }
+
+  /* Telegram toast */
+
+  .tg-toast {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: min(360px, calc(100% - 28px));
+    padding: 14px 16px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 16px;
+    background: #1b2c3d;
+    color: #fff;
+    box-shadow: 0 18px 45px rgba(13, 26, 38, 0.32);
+    animation: toast-in 0.24s ease-out;
+  }
+
+  .tg-toast .tg-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+  }
+
+  .tg-toast .tg-meta {
+    display: block;
+    margin-bottom: 2px;
+    color: #9fd0f2;
+    font-size: 10.5px;
+    font-weight: 700;
+  }
+
+  .tg-toast strong {
+    display: block;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Responsive */
+
+  @media (max-width: 940px) {
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+
+    .preview-col {
+      order: 2;
+    }
+
+    .preview-heading,
+    .preview-note,
+    .phone {
+      width: min(100%, 390px);
+    }
+
+    .steps {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .container {
+      width: min(1180px, calc(100% - 28px));
+    }
+
+    .header-note {
+      display: none;
+    }
+
+    .intro {
+      padding: 36px 0 18px;
+    }
+
+    .intro-text {
+      font-size: 15.5px;
+    }
+
+    .editor-card {
+      padding: 18px;
+    }
+
+    .editor-head {
+      margin-bottom: 16px;
+    }
+
+    .editor-title {
+      font-size: 22px;
+    }
+
+    .meta-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .item-row {
+      position: relative;
+      grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.08fr) minmax(0, 1fr);
+      padding: 48px 12px 12px;
+    }
+
+    .item-row .field-name {
+      position: absolute;
+      top: 10px;
+      right: 48px;
+      left: 12px;
+    }
+
+    .item-row .field-name input {
+      padding: 4px 0;
+      font-size: 13px;
+    }
+
+    .item-remove {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      height: 34px;
+      width: 32px;
+    }
+
+    .item-sum strong {
+      min-height: 40px;
+      font-size: 13px;
+    }
+
+    .qty-control input {
+      width: 42px;
+    }
+
+    .link-actions .btn {
+      flex: 1 1 140px;
+    }
+
+    .how {
+      margin-top: 40px;
+      padding: 20px 18px;
+    }
+
+    .how-note {
+      font-size: 12px;
+    }
+
+    .client-view {
+      padding: 16px 0 32px;
+    }
+
+    .client-doc {
+      padding: 18px;
+      border-radius: 20px;
+    }
+
+    .tg-toast {
+      right: 14px;
+      bottom: 14px;
+      left: 14px;
+      width: auto;
+    }
+
+    .footer-inner {
+      flex-direction: column;
+      gap: 6px;
+    }
+  }
+
+  @media (max-width: 380px) {
+    .brand-text {
+      font-size: 16px;
+    }
+
+    .badge-demo {
+      font-size: 10px;
+      padding: 3px 7px;
+    }
+
+    .editor-card {
+      padding: 14px;
+    }
+
+    .item-row {
+      gap: 6px;
+      padding-right: 9px;
+      padding-left: 9px;
+    }
+
+    .item-row .field-name {
+      left: 9px;
+    }
+
+    .qty-control .unit {
+      font-size: 10px;
+    }
+
+    .doc-total-row strong {
+      font-size: 20px;
+    }
+
+    .client-doc .doc-total-row strong {
+      font-size: 24px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main">Перейти к содержанию</a>
+
+<header class="site-header" id="siteHeader">
+  <div class="container header-inner">
+    <a class="brand" href="./" aria-label="Живое КП — на главную">
+      <span class="brand-mark" aria-hidden="true">КП</span>
+      <span class="brand-text">Живое КП</span>
+      <span class="badge-demo">прототип</span>
+    </a>
+    <div class="header-note">Смета по ссылке · демо</div>
+  </div>
+</header>
+
+<main id="main">
+  <section class="master-view" id="masterView">
+    <div class="container">
+      <div class="intro">
+        <p class="eyebrow">Прототип сервиса для мастеров и ремонтных бригад</p>
+        <h1>Смета, которую клиент<br><span>открывает по ссылке</span></h1>
+        <p class="intro-text">Соберите её за пару минут: клиент увидит состав работ на телефоне и сможет нажать «Согласовать». Вы сразу поймёте, что смету посмотрели.</p>
+        <ul class="intro-meta" aria-label="Особенности прототипа">
+          <li>Интерактивный прототип</li>
+          <li>Демо-цены</li>
+          <li>Работает в браузере, без сервера</li>
+        </ul>
+      </div>
+
+      <div class="workspace">
+        <section class="editor-card" aria-labelledby="editorTitle">
+          <div class="editor-head">
+            <div>
+              <p class="editor-kicker">Кабинет мастера</p>
+              <h2 class="editor-title" id="editorTitle">Соберите смету</h2>
+              <p class="editor-sub">Поменяйте цены или добавьте работу — ссылка и предпросмотр обновятся сразу.</p>
+            </div>
+          </div>
+
+          <div class="meta-grid">
+            <label>
+              <span class="field-label">Клиент</span>
+              <input class="text-input" type="text" data-field="clientName" value="Анна" autocomplete="off">
+            </label>
+            <label>
+              <span class="field-label">Объект</span>
+              <input class="text-input" type="text" data-field="objectName" value="Квартира 45 м²" autocomplete="off">
+            </label>
+          </div>
+
+          <div class="items-head">
+            <h3 class="items-title">Работы</h3>
+            <button type="button" class="reset-btn" id="resetDemoBtn">Сбросить демо</button>
+          </div>
+          <div class="items-list" id="itemsList"></div>
+          <button type="button" class="add-btn" id="addItemBtn">+ Добавить работу</button>
+
+          <div class="total-row">
+            <span class="total-label">Итого по смете</span>
+            <strong class="total-value" id="editorTotal">120 000 ₽</strong>
+          </div>
+
+          <div class="link-panel">
+            <label class="field-label" for="clientLink">Ссылка для клиента</label>
+            <input class="link-input" id="clientLink" type="text" readonly aria-label="Ссылка для клиента">
+            <div class="link-actions">
+              <button type="button" class="btn btn-primary" id="copyLinkBtn">Скопировать ссылку</button>
+              <a class="btn btn-light" id="openClientBtn" href="#" target="_blank" rel="noopener">Открыть как клиент ↗</a>
+            </div>
+            <p class="link-hint">Ссылка собирается прямо из этой сметы. Данные не уходят на сервер — прототип работает без backend.</p>
+            <span class="sr-only" id="copyStatus" aria-live="polite"></span>
+          </div>
+        </section>
+
+        <aside class="preview-col" aria-labelledby="previewTitle">
+          <div class="preview-heading">
+            <span id="previewTitle">Так смету увидит клиент</span>
+            <strong>на телефоне</strong>
+          </div>
+          <div class="phone">
+            <div class="phone-screen">
+              <div class="phone-bar" aria-hidden="true">
+                <span class="phone-pill">ссылка на смету</span>
+                <span class="phone-dots">•••</span>
+              </div>
+              <div class="preview-doc" id="previewDoc"></div>
+            </div>
+          </div>
+          <p class="preview-note">Кнопка «Согласовать смету» работает. Нажмите — и увидите, как выглядит уведомление мастеру.</p>
+        </aside>
+      </div>
+
+      <section class="how" aria-labelledby="howTitle">
+        <div class="how-head">
+          <p class="how-kicker">Как это работает</p>
+          <h2 class="how-title" id="howTitle">Три шага от сметы до ответа клиента</h2>
+          <p class="how-sub">В прототипе всё происходит на одной странице. В рабочей версии ссылка откроется у клиента на телефоне, а уведомление придёт мастеру в Telegram.</p>
+        </div>
+        <div class="steps">
+          <article class="step">
+            <div class="step-num" aria-hidden="true">1</div>
+            <h3>Мастер собирает смету</h3>
+            <p>Состав работ, количество и цены. Ссылка формируется сразу и обновляется при каждом изменении.</p>
+          </article>
+          <article class="step">
+            <div class="step-num" aria-hidden="true">2</div>
+            <h3>Клиент открывает на телефоне</h3>
+            <p>Без приложений и регистрации: видит понятную смету и одну кнопку «Согласовать смету».</p>
+          </article>
+          <article class="step">
+            <div class="step-num" aria-hidden="true">3</div>
+            <h3>Мастер получает уведомление</h3>
+            <p>Видно, что клиент открыл или согласовал смету. В рабочей версии — сообщением в Telegram.</p>
+          </article>
+        </div>
+        <p class="how-note">Это прототип интерфейса: он показывает, как будет выглядеть смета и путь клиента. В рабочей версии можно добавить ваш логотип, контакты и нужные работы, а уведомления настроить в Telegram.</p>
+      </section>
+    </div>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>Прототип «Живое КП» · VLP</p>
+        <p>Демо-данные, не оферта</p>
+      </div>
+    </footer>
+  </section>
+
+  <section class="client-view" id="clientView" hidden>
+    <div class="container client-container">
+      <header class="client-top">
+        <span class="brand" aria-label="Живое КП — прототип">
+          <span class="brand-mark" aria-hidden="true">КП</span>
+          <span class="brand-text">Живое КП</span>
+          <span class="badge-demo">прототип</span>
+        </span>
+      </header>
+      <div class="client-doc" id="clientDoc" aria-live="polite"></div>
+      <p class="client-hint">Это прототип сметы. Так ваш клиент увидит её на телефоне. Данные и цены демонстрационные.</p>
+      <p class="client-footer"><a href="./" id="backToMaster">Открыть кабинет мастера</a></p>
+    </div>
+  </section>
+</main>
+
+<div class="tg-toast" id="tgToast" role="status" aria-live="polite" hidden>
+  <span class="tg-logo" aria-hidden="true">✈</span>
+  <div>
+    <span class="tg-meta">Telegram · Живое КП</span>
+    <strong id="tgToastText">Клиент согласовал смету</strong>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var DEFAULT_DATA = {
+    company: "ЭКОНОМНЫЙ ремонт квартир в Самаре",
+    clientName: "Анна",
+    objectName: "Квартира 45 м²",
+    note: "Работы без материалов. Цены демонстрационные.",
+    items: [
+      { name: "Демонтаж и вывоз мусора", qty: 1, unit: "компл.", price: 18000 },
+      { name: "Стяжка пола и штукатурка стен", qty: 1, unit: "компл.", price: 42000 },
+      { name: "Электрика и сантехника", qty: 1, unit: "компл.", price: 26000 },
+      { name: "Плиточные работы", qty: 12, unit: "м²", price: 1500 },
+      { name: "Малярные работы", qty: 1, unit: "компл.", price: 16000 }
+    ]
+  };
+
+  var data = cloneData(DEFAULT_DATA);
+  var previewApproved = false;
+  var clientApproved = false;
+  var toastTimer = null;
+
+  var $ = function (selector, root) {
+    return (root || document).querySelector(selector);
+  };
+
+  var $$ = function (selector, root) {
+    return Array.prototype.slice.call((root || document).querySelectorAll(selector));
+  };
+
+  var siteHeader = $("#siteHeader");
+  var masterView = $("#masterView");
+  var clientView = $("#clientView");
+  var itemsList = $("#itemsList");
+  var editorTotal = $("#editorTotal");
+  var clientLink = $("#clientLink");
+  var openClientBtn = $("#openClientBtn");
+  var previewDoc = $("#previewDoc");
+  var clientDoc = $("#clientDoc");
+  var tgToast = $("#tgToast");
+  var tgToastText = $("#tgToastText");
+  var copyStatus = $("#copyStatus");
+  var copyLinkBtn = $("#copyLinkBtn");
+  var copyTimer = null;
+
+  function cloneData(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function escapeHTML(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function toNonNegative(value) {
+    if (typeof value === "number") {
+      return Number.isFinite(value) && value >= 0 ? value : 0;
+    }
+    var normalized = String(value || "")
+      .replace(/\s+/g, "")
+      .replace(",", ".");
+    if (normalized === "") {
+      return 0;
+    }
+    var number = Number(normalized);
+    return Number.isFinite(number) && number >= 0 ? number : 0;
+  }
+
+  function formatMoney(value) {
+    var number = toNonNegative(value);
+    return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(number).replace(/\u00a0|\u202f/g, " ") + " ₽";
+  }
+
+  function formatQty(value) {
+    var number = toNonNegative(value);
+    return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(number).replace(/\u00a0|\u202f/g, " ");
+  }
+
+  function normalizeItem(item) {
+    return {
+      name: item && typeof item.name === "string" && item.name.trim() ? item.name.trim() : "Работа",
+      qty: toNonNegative(item && item.qty),
+      unit: item && typeof item.unit === "string" && item.unit.trim() ? item.unit.trim() : "компл.",
+      price: toNonNegative(item && item.price)
+    };
+  }
+
+  function normalizeData(raw) {
+    var source = raw && typeof raw === "object" ? raw : {};
+    var items = Array.isArray(source.items) ? source.items.slice(0, 50).map(normalizeItem) : [];
+    return {
+      company: typeof source.company === "string" && source.company.trim() ? source.company.trim() : DEFAULT_DATA.company,
+      clientName: typeof source.clientName === "string" ? source.clientName : "",
+      objectName: typeof source.objectName === "string" ? source.objectName : "",
+      note: typeof source.note === "string" ? source.note : "",
+      items: items.length ? items : cloneData(DEFAULT_DATA.items)
+    };
+  }
+
+  function totalOf(estimate) {
+    return estimate.items.reduce(function (sum, item) {
+      return sum + toNonNegative(item.qty) * toNonNegative(item.price);
+    }, 0);
+  }
+
+  function encodeData(estimate) {
+    var json = JSON.stringify(estimate);
+    var bytes = new TextEncoder().encode(json);
+    var binary = "";
+    for (var i = 0; i < bytes.length; i += 1) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function decodeData(encoded) {
+    var base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
+    base64 += "=".repeat((4 - (base64.length % 4)) % 4);
+    var binary = atob(base64);
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i += 1) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    var json = new TextDecoder().decode(bytes);
+    return normalizeData(JSON.parse(json));
+  }
+
+  function itemRowHTML(item, index) {
+    var safeName = escapeHTML(item.name);
+    return (
+      '<div class="item-row" data-index="' + index + '">' +
+        '<label class="field-name">' +
+          '<span class="sr-only">Название работы ' + (index + 1) + '</span>' +
+          '<input class="item-name" type="text" value="' + safeName + '" autocomplete="off" aria-label="Название работы ' + (index + 1) + '">' +
+        '</label>' +
+        '<label class="field-qty">' +
+          '<span class="field-label">Кол-во</span>' +
+          '<span class="qty-control">' +
+            '<input class="item-qty" type="number" min="0" step="1" value="' + escapeHTML(item.qty) + '" inputmode="decimal" aria-label="Количество работы ' + (index + 1) + '">' +
+            '<span class="unit">' + escapeHTML(item.unit) + '</span>' +
+          '</span>' +
+        '</label>' +
+        '<label class="field-price">' +
+          '<span class="field-label">Цена, ₽</span>' +
+          '<input class="item-price" type="number" min="0" step="100" value="' + escapeHTML(item.price) + '" inputmode="decimal" aria-label="Цена работы ' + (index + 1) + '">' +
+        '</label>' +
+        '<div class="item-sum">' +
+          '<span class="field-label">Сумма</span>' +
+          '<strong class="item-sum-value">' + formatMoney(toNonNegative(item.qty) * toNonNegative(item.price)) + '</strong>' +
+        '</div>' +
+        '<button type="button" class="item-remove" aria-label="Удалить работу «' + safeName + '»" title="Удалить работу">×</button>' +
+      '</div>'
+    );
+  }
+
+  function documentHTML(estimate, options) {
+    var opts = options || {};
+    var approved = Boolean(opts.approved);
+    var total = totalOf(estimate);
+    var companyInitials = "ЭР";
+    var itemsHTML = estimate.items.map(function (item) {
+      var lineTotal = toNonNegative(item.qty) * toNonNegative(item.price);
+      return (
+        '<li class="doc-item">' +
+          '<div class="doc-item-main">' +
+            '<span class="doc-item-name">' + escapeHTML(item.name) + '</span>' +
+            '<span class="doc-item-calc">' + escapeHTML(formatQty(item.qty)) + " " + escapeHTML(item.unit) + " × " + formatMoney(item.price) + '</span>' +
+          '</div>' +
+          '<strong class="doc-item-sum">' + formatMoney(lineTotal) + '</strong>' +
+        '</li>'
+      );
+    }).join("");
+
+    var actionHTML = approved
+      ? (
+        '<div class="approved-box" role="status">' +
+          '<span class="check-badge" aria-hidden="true">✓</span>' +
+          '<div>' +
+            '<strong>Смета согласована</strong>' +
+            '<span>Клиент нажал «Согласовать».</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="tg-card">' +
+          '<span class="tg-logo" aria-hidden="true">✈</span>' +
+          '<div>' +
+            '<span class="tg-meta">Telegram · Живое КП</span>' +
+            '<strong>Клиент согласовал смету на ' + formatMoney(total) + '</strong>' +
+          '</div>' +
+        '</div>' +
+        '<p class="doc-small">В прототипе уведомление показано здесь. В рабочей версии оно придёт мастеру в Telegram.</p>'
+      )
+      : (
+        '<button type="button" class="btn-approve" data-approve>Согласовать смету</button>' +
+        '<p class="doc-small">Нажимая кнопку, клиент подтверждает состав и стоимость работ.</p>'
+      );
+
+    return (
+      '<div class="doc-head">' +
+        '<div class="doc-company">' +
+          '<span class="company-mark" aria-hidden="true">' + companyInitials + '</span>' +
+          '<div>' +
+            '<strong>' + escapeHTML(estimate.company || "Мастер") + '</strong>' +
+            '<span class="doc-company-sub">Самара · демо-смета</span>' +
+          '</div>' +
+        '</div>' +
+        '<span class="doc-tag">прототип</span>' +
+      '</div>' +
+      '<div class="doc-title-block">' +
+        '<p class="doc-kicker">Смета на ремонт</p>' +
+        '<h2 class="doc-title">' + escapeHTML(estimate.objectName || "Объект") + '</h2>' +
+        '<p class="doc-client">Для: ' + escapeHTML(estimate.clientName || "клиента") + '</p>' +
+      '</div>' +
+      '<ul class="doc-items" aria-label="Работы в смете">' + itemsHTML + '</ul>' +
+      '<div class="doc-total-row">' +
+        '<span>Итого по смете</span>' +
+        '<strong>' + formatMoney(total) + '</strong>' +
+      '</div>' +
+      '<p class="doc-note">' + escapeHTML(estimate.note || "") + '</p>' +
+      actionHTML
+    );
+  }
+
+  function syncMetaInputs() {
+    $$("[data-field]").forEach(function (input) {
+      var field = input.getAttribute("data-field");
+      input.value = data[field] || "";
+    });
+  }
+
+  function renderEditorItems() {
+    itemsList.innerHTML = data.items.map(itemRowHTML).join("");
+    var disableRemove = data.items.length <= 1;
+    $$(".item-remove", itemsList).forEach(function (button) {
+      button.disabled = disableRemove;
+    });
+  }
+
+  function renderPreview() {
+    previewDoc.innerHTML = documentHTML(data, { approved: previewApproved });
+  }
+
+  function renderClientDoc() {
+    clientDoc.innerHTML = documentHTML(data, { approved: clientApproved });
+  }
+
+  function updateEditorTotal() {
+    editorTotal.textContent = formatMoney(totalOf(data));
+  }
+
+  function shareURL() {
+    var url = new URL(window.location.href);
+    url.search = "";
+    url.hash = "smeta=" + encodeData(data);
+    return url.toString();
+  }
+
+  function updateLink() {
+    var url = shareURL();
+    clientLink.value = url;
+    openClientBtn.setAttribute("href", url);
+  }
+
+  function updatePreviewAndLink() {
+    previewApproved = false;
+    renderPreview();
+    updateEditorTotal();
+    updateLink();
+  }
+
+  function showToast(amount) {
+    tgToastText.textContent = "Клиент согласовал смету на " + formatMoney(amount);
+    tgToast.hidden = false;
+    if (toastTimer) {
+      window.clearTimeout(toastTimer);
+    }
+    toastTimer = window.setTimeout(function () {
+      tgToast.hidden = true;
+    }, 6500);
+  }
+
+  function approvePreview() {
+    previewApproved = true;
+    renderPreview();
+    showToast(totalOf(data));
+  }
+
+  function approveClient() {
+    clientApproved = true;
+    renderClientDoc();
+    showToast(totalOf(data));
+  }
+
+  function updateRowSum(index) {
+    var row = $('.item-row[data-index="' + index + '"]', itemsList);
+    if (!row) {
+      return;
+    }
+    var item = data.items[index];
+    var target = $(".item-sum-value", row);
+    if (target && item) {
+      target.textContent = formatMoney(toNonNegative(item.qty) * toNonNegative(item.price));
+    }
+  }
+
+  function setCopyFeedback(text, buttonText) {
+    copyStatus.textContent = text;
+    copyLinkBtn.textContent = buttonText;
+    if (copyTimer) {
+      window.clearTimeout(copyTimer);
+    }
+    copyTimer = window.setTimeout(function () {
+      copyLinkBtn.textContent = "Скопировать ссылку";
+      copyStatus.textContent = "";
+    }, 2200);
+  }
+
+  function copyClientLink() {
+    var value = clientLink.value;
+    if (!value) {
+      return;
+    }
+    var fallbackCopy = function () {
+      clientLink.focus();
+      clientLink.select();
+      var copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch (error) {
+        copied = false;
+      }
+      if (copied) {
+        setCopyFeedback("Ссылка скопирована", "Скопировано");
+      } else {
+        setCopyFeedback("Скопируйте ссылку вручную: она выделена в поле", "Выделено");
+      }
+    };
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(value).then(function () {
+        setCopyFeedback("Ссылка скопирована", "Скопировано");
+      }).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+  }
+
+  function onFieldInput(event) {
+    var target = event.target;
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+    if (target.hasAttribute("data-field")) {
+      var field = target.getAttribute("data-field");
+      data[field] = target.value;
+      updatePreviewAndLink();
+      return;
+    }
+
+    var row = target.closest(".item-row");
+    if (!row) {
+      return;
+    }
+    var index = Number(row.getAttribute("data-index"));
+    if (!Number.isInteger(index) || !data.items[index]) {
+      return;
+    }
+    var item = data.items[index];
+    if (target.classList.contains("item-name")) {
+      item.name = target.value;
+      var removeButton = $(".item-remove", row);
+      if (removeButton) {
+        removeButton.setAttribute("aria-label", "Удалить работу «" + target.value + "»");
+      }
+    } else if (target.classList.contains("item-qty")) {
+      item.qty = toNonNegative(target.value);
+      updateRowSum(index);
+    } else if (target.classList.contains("item-price")) {
+      item.price = toNonNegative(target.value);
+      updateRowSum(index);
+    }
+    updatePreviewAndLink();
+  }
+
+  function onFieldBlur(event) {
+    var target = event.target;
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+    if (!target.classList.contains("item-qty") && !target.classList.contains("item-price")) {
+      return;
+    }
+    var row = target.closest(".item-row");
+    if (!row) {
+      return;
+    }
+    var index = Number(row.getAttribute("data-index"));
+    var item = data.items[index];
+    if (!item) {
+      return;
+    }
+    if (target.value === "" || toNonNegative(target.value) !== Number(target.value)) {
+      target.value = target.value === "" ? "0" : String(toNonNegative(target.value));
+    }
+    if (target.classList.contains("item-qty")) {
+      item.qty = toNonNegative(target.value);
+    } else {
+      item.price = toNonNegative(target.value);
+    }
+    updateRowSum(index);
+    updatePreviewAndLink();
+  }
+
+  function addItem() {
+    data.items.push({ name: "Новая работа", qty: 1, unit: "компл.", price: 0 });
+    previewApproved = false;
+    renderEditorItems();
+    updateEditorTotal();
+    updateLink();
+    renderPreview();
+    var rows = $$(".item-row", itemsList);
+    var lastRow = rows[rows.length - 1];
+    var input = lastRow ? $(".item-name", lastRow) : null;
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }
+
+  function removeItem(button) {
+    if (data.items.length <= 1) {
+      return;
+    }
+    var row = button.closest(".item-row");
+    if (!row) {
+      return;
+    }
+    var index = Number(row.getAttribute("data-index"));
+    if (!Number.isInteger(index) || !data.items[index]) {
+      return;
+    }
+    data.items.splice(index, 1);
+    previewApproved = false;
+    renderEditorItems();
+    updatePreviewAndLink();
+  }
+
+  function resetDemo() {
+    data = cloneData(DEFAULT_DATA);
+    previewApproved = false;
+    clientApproved = false;
+    syncMetaInputs();
+    renderEditorItems();
+    updatePreviewAndLink();
+  }
+
+  function init() {
+    var hash = window.location.hash || "";
+    var prefix = "#smeta=";
+    var loadedFromHash = false;
+
+    if (hash.indexOf(prefix) === 0) {
+      try {
+        data = decodeData(hash.slice(prefix.length));
+        loadedFromHash = true;
+      } catch (error) {
+        data = cloneData(DEFAULT_DATA);
+      }
+    }
+
+    if (loadedFromHash) {
+      document.body.classList.add("is-client");
+      siteHeader.hidden = true;
+      masterView.hidden = true;
+      clientView.hidden = false;
+      document.title = "Смета · Живое КП";
+      renderClientDoc();
+      return;
+    }
+
+    document.body.classList.remove("is-client");
+    siteHeader.hidden = false;
+    masterView.hidden = false;
+    clientView.hidden = true;
+    syncMetaInputs();
+    renderEditorItems();
+    renderPreview();
+    updateEditorTotal();
+    updateLink();
+  }
+
+  itemsList.addEventListener("input", onFieldInput);
+  itemsList.addEventListener("focusout", onFieldBlur);
+
+  $$("[data-field]").forEach(function (input) {
+    input.addEventListener("input", onFieldInput);
+  });
+
+  itemsList.addEventListener("click", function (event) {
+    var button = event.target.closest(".item-remove");
+    if (button) {
+      removeItem(button);
+    }
+  });
+
+  $("#addItemBtn").addEventListener("click", addItem);
+  $("#resetDemoBtn").addEventListener("click", resetDemo);
+  copyLinkBtn.addEventListener("click", copyClientLink);
+
+  previewDoc.addEventListener("click", function (event) {
+    if (event.target.closest("[data-approve]")) {
+      approvePreview();
+    }
+  });
+
+  clientDoc.addEventListener("click", function (event) {
+    if (event.target.closest("[data-approve]")) {
+      approveClient();
+    }
+  });
+
+  var backToMaster = $("#backToMaster");
+  if (backToMaster) {
+    backToMaster.addEventListener("click", function (event) {
+      event.preventDefault();
+      window.location.href = window.location.href.split("#")[0];
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
